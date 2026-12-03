@@ -1,0 +1,7 @@
+# Repository files that do not belong in the user's Conan home.
+tests/*
+.github/*
+.git
+README.md
+__pycache__/*
+*/__pycache__/*
