@@ -52,6 +52,12 @@ conan hal docs --doc_version 1.0.0
 
 # Specify a custom docs directory path
 conan hal docs path/to/docs
+
+# Fail on Sphinx warnings (Doxygen warning policy comes from doxygen.conf)
+conan hal docs --warnings-as-errors path/to/docs
+
+# Run documentation command regression tests (requires the tools above)
+python3 -m unittest discover -s tests -v
 ```
 
 **Prerequisites:**

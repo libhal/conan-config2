@@ -132,6 +132,8 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
                            help='Version label for the docs (default: local)')
     subparser.add_argument('--open', action='store_true',
                            help='Open the generated docs in a browser')
+    subparser.add_argument('--warnings-as-errors', action='store_true',
+                           help='Fail if Sphinx emits documentation warnings')
     subparser.add_argument(
         'docs_dir', nargs='?', default=Path.cwd() / "docs", type=Path,
         help='Path to docs directory containing doxygen.conf and sphinx conf.py')
@@ -141,12 +143,12 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
 
     if not DOCS_DIR.exists():
         logger.error(f"❌ No {DOCS_DIR} directory found")
-        return 1
+        raise ConanException("API documentation generation failed")
 
     doxygen_conf = DOCS_DIR / "doxygen.conf"
     if not doxygen_conf.exists():
         logger.error("❌ No docs/doxygen.conf found")
-        return 1
+        raise ConanException("API documentation generation failed")
 
     # Check for doxygen
     try:
@@ -164,7 +166,7 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
     Windows:  winget install -e --id DimitriVanHeesch.Doxygen
 """)
 
-        return 1
+        raise ConanException("API documentation generation failed")
 
     # Check for sphinx-build
     try:
@@ -179,7 +181,7 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
 
       python3 -m pip install -r docs/requirements.txt
 """)
-        return 1
+        raise ConanException("API documentation generation failed")
 
     VERSION_LABEL = args.doc_version
     output_dir = DOCS_DIR / "build" / VERSION_LABEL
@@ -192,11 +194,11 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
                                 timeout=120)
         if result.returncode != 0:
             logger.error("❌ Doxygen failed")
-            return 1
+            raise ConanException("API documentation generation failed")
         logger.info("✅ Doxygen XML generated")
     except subprocess.TimeoutExpired:
         logger.error("❌ Doxygen timed out")
-        return 1
+        raise ConanException("API documentation generation failed")
 
     # Step 2: Run sphinx-build from docs/
     logger.info("📚 Running sphinx-build...")
@@ -204,8 +206,13 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
     if VERSION_LABEL == "local":
         env["LIBHAL_LOCAL_BUILD"] = "1"
     try:
+        sphinx_command = ["sphinx-build", "-b", "html"]
+        if args.warnings_as_errors:
+            # Re-read sources so a previous permissive build cannot hide warnings.
+            sphinx_command.extend(["-W", "--keep-going", "-E"])
+        sphinx_command.extend([".", str(output_dir)])
         result = subprocess.run(
-            ["sphinx-build", "-b", "html", ".", str(output_dir)],
+            sphinx_command,
             cwd=str(DOCS_DIR),
             env=env,
             timeout=120)
@@ -221,11 +228,11 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
 
       python3 -m pip install -r docs/requirements.txt
 """)
-            return 1
+            raise ConanException("API documentation generation failed")
         logger.info(f"✅ Documentation generated at: {output_dir}")
     except subprocess.TimeoutExpired:
         logger.error("❌ Sphinx build timed out")
-        return 1
+        raise ConanException("API documentation generation failed")
 
     # Step 3: Optionally open in browser
     if args.open:
