@@ -14,9 +14,8 @@ This will install all of the latest profiles and custom settings for libhal deve
 ## About This Repository
 
 This repository contains Conan 2.x configuration files for libhal development.
-It does **not** have a README.md file because that would result in it being
-picked up by `conan config install` and placed in your Conan home directory.
-Instead, we use this wiki for documentation.
+The `.conanignore` file keeps tests, CI workflows, repository metadata, and this
+README out of the user's Conan home during `conan config install`.
 
 The repository follows the official Conan 2 home directory layout with regards
 to placement of the `profiles` and `settings_user.yml` files.

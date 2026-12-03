@@ -73,6 +73,19 @@ class DocsCommandTest(unittest.TestCase):
             "Docs test\n=========\n\n.. nonexistent-directive::\n"
         )
 
+    def test_config_install_excludes_repository_files(self):
+        home = Path(self.env["CONAN_HOME"])
+        for name in ("tests", ".github", ".git", "README.md", ".conanignore"):
+            with self.subTest(excluded=name):
+                self.assertFalse((home / name).exists())
+        for name in (
+            "profiles/hal/tc/llvm",
+            "settings_user.yml",
+            "extensions/commands/cmd_hal.py",
+        ):
+            with self.subTest(installed=name):
+                self.assertTrue((home / name).is_file())
+
     def test_clean_strict_build_succeeds(self):
         result = self.run_docs("--warnings-as-errors")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
