@@ -56,9 +56,13 @@ conan hal docs path/to/docs
 # Fail on Sphinx warnings (Doxygen warning policy comes from doxygen.conf)
 conan hal docs --warnings-as-errors path/to/docs
 
-# Run documentation command regression tests (requires the tools above)
+# Run documentation command regression tests (also requires Doxygen)
+python3 -m pip install -r tests/requirements.txt
 python3 -m unittest discover -s tests -v
 ```
+
+The regression tests also run in GitHub Actions on pull requests and pushes to
+`main`, using real Conan, Doxygen and Sphinx installations.
 
 **Prerequisites:**
 
