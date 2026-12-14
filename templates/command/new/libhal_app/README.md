@@ -27,7 +27,7 @@ libhal-arm-mcu. To support another processor, add a branch there and its
 | `resource_list.cppm` | The drivers the application uses. |
 | `platforms/<board>.cpp` | How each board makes those drivers. |
 | `runtime.cpp` | The crash handler, and no heap. |
-| `libexcept.cpp` | Memory for exceptions, for libexcept (Arm only). |
+| `exception_allocation.cpp` | Memory for exceptions, for libexcept (Arm only). |
 
 To use a new driver, declare a function for it in `resource_list.cppm`. Then
 implement that function in each board file.

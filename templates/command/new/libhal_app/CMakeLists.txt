@@ -35,10 +35,11 @@ target_link_libraries({{ name }} PRIVATE
     libhal::${LIBHAL_PLATFORM_LIBRARY}
 )
 
-# libexcept, the exception runtime this app uses on Arm. See libexcept.cpp.
+# libexcept, the exception runtime this app uses on Arm. See
+# exception_allocation.cpp.
 if(LIBHAL_PLATFORM_LIBRARY STREQUAL "arm-mcu")
     find_package(libexcept REQUIRED)
-    target_sources({{ name }} PRIVATE libexcept.cpp)
+    target_sources({{ name }} PRIVATE exception_allocation.cpp)
     target_link_libraries({{ name }} PRIVATE libexcept::libexcept)
 endif()
 
