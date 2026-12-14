@@ -14,14 +14,10 @@ The binary, hex file and disassembly land in
 To build for another board, pass `-o platform=<board>`. The board needs a
 `platforms/<board>.cpp` file.
 
-The app builds for Cortex-M chips through libhal-arm-mcu. To support another
-kind of processor, add its libhal library in three places:
-
-1. `self.requires(...)` in `requirements()` in `conanfile.py`
-2. `find_package(...)` in `CMakeLists.txt`
-3. `target_link_libraries(...)` in `CMakeLists.txt`
-
-Then add a `platforms/<board>.cpp` for the board.
+The profile picks the libhal library for the processor, in
+`platform_library()` in `conanfile.py`. Today that's Cortex-M, through
+libhal-arm-mcu. To support another processor, add a branch there and its
+`self.requires(...)` in `requirements()`, then add a `platforms/<board>.cpp`.
 
 ## Layout
 
@@ -30,7 +26,8 @@ Then add a `platforms/<board>.cpp` for the board.
 | `main.cpp` | Your application, starting at `main()`. |
 | `resource_list.cppm` | The drivers the application uses. |
 | `platforms/<board>.cpp` | How each board makes those drivers. |
-| `runtime.cpp` | The crash handler and memory for exceptions. |
+| `runtime.cpp` | The crash handler. |
+| `bare_metal.cpp` | No heap, and memory for exceptions (Arm only). |
 
 To use a new driver, declare a function for it in `resource_list.cppm`. Then
 implement that function in each board file.

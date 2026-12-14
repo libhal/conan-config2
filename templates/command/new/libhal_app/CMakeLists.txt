@@ -5,8 +5,9 @@ project({{ name }} LANGUAGES CXX)
 find_package(LibhalCMakeUtil REQUIRED)
 find_package(libhal REQUIRED)
 find_package(libhal-util REQUIRED)
-find_package(libhal-arm-mcu REQUIRED)
-find_package(libexcept REQUIRED)
+# The library for the target's processor, e.g. libhal-arm-mcu. conanfile.py
+# picks it from the profile.
+find_package(libhal-${LIBHAL_PLATFORM_LIBRARY} REQUIRED)
 
 libhal_project_init()
 
@@ -31,9 +32,15 @@ target_sources({{ name }} PRIVATE
 target_link_libraries({{ name }} PRIVATE
     libhal::libhal
     libhal::util
-    libhal::arm-mcu
-    libexcept::libexcept
+    libhal::${LIBHAL_PLATFORM_LIBRARY}
 )
+
+# Bare-metal Arm: no heap, and libexcept for exceptions
+if(LIBHAL_PLATFORM_LIBRARY STREQUAL "arm-mcu")
+    find_package(libexcept REQUIRED)
+    target_sources({{ name }} PRIVATE bare_metal.cpp)
+    target_link_libraries({{ name }} PRIVATE libexcept::libexcept)
+endif()
 
 if(CMAKE_CROSSCOMPILING)
     libhal_create_hex_file_from({{ name }})
