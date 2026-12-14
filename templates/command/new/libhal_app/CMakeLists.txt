@@ -35,10 +35,10 @@ target_link_libraries({{ name }} PRIVATE
     libhal::${LIBHAL_PLATFORM_LIBRARY}
 )
 
-# Bare-metal Arm: no heap, and libexcept for exceptions
+# libexcept, the exception runtime this app uses on Arm. See libexcept.cpp.
 if(LIBHAL_PLATFORM_LIBRARY STREQUAL "arm-mcu")
     find_package(libexcept REQUIRED)
-    target_sources({{ name }} PRIVATE bare_metal.cpp)
+    target_sources({{ name }} PRIVATE libexcept.cpp)
     target_link_libraries({{ name }} PRIVATE libexcept::libexcept)
 endif()
 

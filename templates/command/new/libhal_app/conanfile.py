@@ -53,7 +53,7 @@ class Application(ConanFile):
             self.requires(
                 "libhal-arm-mcu/[>=2.0.0-alpha.9 <3, include_prerelease]")
             # Optional: faster than the toolchain's exception runtime. See
-            # bare_metal.cpp.
+            # libexcept.cpp.
             self.requires("libexcept/[>=0.1.18 <0.2]")
 
     def generate(self):
