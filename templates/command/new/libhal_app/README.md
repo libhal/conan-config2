@@ -14,6 +14,10 @@ The binary, hex file and disassembly land in
 To build for another board, pass `-o platform=<board>`. The board needs a
 `platforms/<board>.cpp` file.
 
+The profile's processor picks the libraries that support it, in
+`platform_libraries()` in `conanfile.py`. Today that's Cortex-M, through
+libhal-arm-mcu and libexcept.
+
 ## Layout
 
 | File | What it holds |
