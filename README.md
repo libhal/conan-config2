@@ -75,6 +75,20 @@ This is a short hand for the conan config install command above. This will
 simply call `conan config install https://github.com/libhal/conan-config2.git`
 which will update this command and all of the profiles.
 
+### 📦 `libhal_app` template
+
+Starts a new libhal application with `conan new`:
+
+```bash
+mkdir blinky && cd blinky
+conan new libhal_app -d name=blinky
+conan build . -pr:a hal/tc/llvm-23 -pr hal/mcu/stm32f103c8
+```
+
+The application starts at `main()` in `main.cpp`. The drivers it uses are
+listed in `resource_list.cppm`, and each board makes them in
+`platforms/<board>.cpp`. The template has one board so far: `stm32f103c8`.
+
 ### Custom Settings (`settings_user.yml`)
 
 - **Architecture settings**: Support for ARM Cortex-M processors (M0, M0+, M1, M3, M4, M4F, M7, M7F, M7D, M23, M33, M33F, M35PF, M55, M85)
