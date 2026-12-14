@@ -18,7 +18,7 @@ int main()
   auto led = resources::status_led();
   auto console = resources::console();
 
-  hal::write(*console, "Starting application...\n");
+  hal::write(*console, "Starting {{ name }}...\n");
 
   // Toggle the status LED and print a count every half second
   for (hal::u32 count = 0; true; count++) {

@@ -14,9 +14,14 @@ The binary, hex file and disassembly land in
 To build for another board, pass `-o platform=<board>`. The board needs a
 `platforms/<board>.cpp` file.
 
-The profile's processor picks the libraries that support it, in
-`platform_libraries()` in `conanfile.py`. Today that's Cortex-M, through
-libhal-arm-mcu and libexcept.
+The app builds for Cortex-M chips through libhal-arm-mcu. To support another
+kind of processor, add its libhal library in three places:
+
+1. `self.requires(...)` in `requirements()` in `conanfile.py`
+2. `find_package(...)` in `CMakeLists.txt`
+3. `target_link_libraries(...)` in `CMakeLists.txt`
+
+Then add a `platforms/<board>.cpp` for the board.
 
 ## Layout
 

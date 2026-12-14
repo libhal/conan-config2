@@ -5,10 +5,8 @@ project({{ name }} LANGUAGES CXX)
 find_package(LibhalCMakeUtil REQUIRED)
 find_package(libhal REQUIRED)
 find_package(libhal-util REQUIRED)
-# The libraries for the target's processor, picked in conanfile.py
-foreach(package IN LISTS LIBHAL_PLATFORM_PACKAGES)
-    find_package(${package} REQUIRED)
-endforeach()
+find_package(libhal-arm-mcu REQUIRED)
+find_package(libexcept REQUIRED)
 
 libhal_project_init()
 
@@ -33,7 +31,8 @@ target_sources({{ name }} PRIVATE
 target_link_libraries({{ name }} PRIVATE
     libhal::libhal
     libhal::util
-    ${LIBHAL_PLATFORM_TARGETS}
+    libhal::arm-mcu
+    libexcept::libexcept
 )
 
 if(CMAKE_CROSSCOMPILING)
