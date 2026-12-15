@@ -15,18 +15,23 @@
 """
 Writes the API changes page of a library's docs.
 
-The page compares the library's public API with the newest release of the
-previous minor version, such as 4.23.2 with 4.22.0. The first version of a
-major line, such as 5.0.0, starts a new API, so its page lists everything.
+- A version is compared with the newest release of the previous minor version,
+  such as 4.23.2 with 4.22.0.
+- The first version of a major line, such as 5.0.0, starts a new API, so its
+  page lists everything.
+- A branch, such as main, shows what each of its newest commits changed.
 
-Both APIs are read from Doxygen's XML output. The earlier release is downloaded
-and goes through the same Doxygen as the version being documented.
+Every API is read from Doxygen's XML output. Earlier ones are downloaded and
+read with the docs settings of the version being documented.
 """
 
+import logging
+import os
 import re
 import shutil
 import subprocess
 import tempfile
+import time
 import xml.etree.ElementTree as ElementTree
 
 from contextlib import contextmanager
@@ -37,14 +42,21 @@ OTHER_NAMESPACES = ["std", "mp_units"]
 
 COMMAND_TIMEOUT_SECONDS = 120
 
-# Added to the end of index.rst
-INDEX_LINK = """
+# How many commits that changed the API to show for a branch, and how many
+# commits to search for them
+SHOWN_COMMITS = 10
+SEARCHED_COMMITS = 30
 
+# Added to index.rst
+INDEX_LINK = """
 .. toctree::
-   :caption: Releases
+   :maxdepth: 1
 
    api_changes
+
 """
+
+logger = logging.getLogger(__name__)
 
 
 class Symbol:
@@ -72,6 +84,17 @@ def run(command: list, cwd: Path, stdin: str = None) -> str:
     return result.stdout
 
 
+def download(command: list, cwd: Path) -> str:
+    """Run a git command that uses the network, and retry if it fails"""
+    for attempt in range(1, 4):
+        try:
+            return run(command, cwd)
+        except (RuntimeError, subprocess.TimeoutExpired):
+            if attempt == 3:
+                raise
+            time.sleep(5)
+
+
 def parse_release(text: str) -> tuple:
     """Get (major, minor, patch) from text like "4.23.2", or None"""
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", text)
@@ -83,8 +106,9 @@ def parse_release(text: str) -> tuple:
 def list_releases(repository_url: str, cwd: Path) -> list:
     """Get the (major, minor, patch) of every release tag, oldest first"""
     releases = []
-    for line in run(["git", "ls-remote", "--tags", "--refs",
-                     repository_url], cwd).splitlines():
+    tags = download(["git", "ls-remote", "--tags", "--refs", repository_url],
+                    cwd)
+    for line in tags.splitlines():
         release = parse_release(line.split("refs/tags/")[-1])
         if release is not None:
             releases.append(release)
@@ -92,17 +116,12 @@ def list_releases(repository_url: str, cwd: Path) -> list:
     return releases
 
 
-def find_previous_release(version: str,
-                          docs_dir: Path,
-                          releases: list) -> tuple:
+def find_previous_release(version: tuple, releases: list) -> tuple:
     """
     Choose the release to compare a version with.
 
     Args:
-        version: What is being documented: a version such as 4.23.2 or
-            5.0.0-alpha.37, or anything else for a branch or commit
-        docs_dir: Path to the docs. A branch holds the next version of the
-            line its folder is for, such as 5 for v5/docs.
+        version: (major, minor, patch) of the version being documented
         releases: Every release, oldest first
 
     Returns:
@@ -110,24 +129,10 @@ def find_previous_release(version: str,
         version is the same and whose minor version is lower, or None if the
         version starts a new API
     """
-    current = parse_release(version.split("-")[0])
-    line_folder = re.fullmatch(r"v(\d+)", docs_dir.parent.name)
-    if current is not None:
-        major = current[0]
-    elif line_folder is not None:
-        major = int(line_folder.group(1))
-    elif releases:
-        major = releases[-1][0]
-    else:
-        return None
-
     previous = None
     for release in releases:
-        if release[0] != major:
-            continue
-        if current is not None and release[1] >= current[1]:
-            continue
-        previous = release
+        if release[0] == version[0] and release[1] < version[1]:
+            previous = release
     return previous
 
 
@@ -333,6 +338,27 @@ def run_doxygen(docs_dir: Path) -> dict:
     return read_api(docs_dir / "build" / "xml")
 
 
+def read_current_api(docs_dir: Path, repository: Path, docs_path: Path) -> dict:
+    """
+    Read the API of an earlier commit with the current docs settings.
+
+    Using the same settings for both versions keeps a change to the settings
+    from looking like a change to the API.
+
+    Args:
+        docs_dir: Path to the docs of the version being documented
+        repository: Path to the checked out commit
+        docs_path: Path of the docs in the repository, such as v4/docs
+
+    Returns:
+        dict: Each Symbol by its full name
+    """
+    current_docs = (repository / docs_path).parent / "current_docs"
+    shutil.copytree(docs_dir, current_docs, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("build", ".venv"))
+    return run_doxygen(current_docs)
+
+
 def read_release_api(repository_url: str,
                      release_name: str,
                      docs_dir: Path,
@@ -350,28 +376,35 @@ def read_release_api(repository_url: str,
         dict: Each Symbol by its full name
     """
     with tempfile.TemporaryDirectory() as temp_dir:
-        repository = Path(temp_dir) / "repository"
-        run(["git", "-c", "advice.detachedHead=false", "clone", "--quiet",
-             "--depth", "1", "--branch", release_name, repository_url,
-             str(repository)], Path(temp_dir))
+        repository = Path(temp_dir)
+        run(["git", "init", "--quiet"], repository)
+        download(["git", "fetch", "--quiet", "--depth", "1", repository_url,
+                  f"refs/tags/{release_name}"], repository)
+        run(["git", "checkout", "--quiet", "FETCH_HEAD"], repository)
 
-        # Read both versions with the same settings, so that a change to the
-        # settings doesn't look like a change to the API
-        current_docs = (repository / docs_path).parent / "current_docs"
-        shutil.copytree(docs_dir, current_docs,
-                        ignore=shutil.ignore_patterns("build", ".venv"))
-
+        api = read_current_api(docs_dir, repository, docs_path)
+        if api:
+            return api
         # The release's own settings are for when its files were in other
         # folders. Before a repository held several major versions, its docs
         # were in the top folder.
-        for release_docs in [current_docs, repository / docs_path,
-                             repository / "docs"]:
-            if not (release_docs / "doxygen.conf").exists():
-                continue
-            api = run_doxygen(release_docs)
-            if api:
-                return api
+        for release_docs in [repository / docs_path, repository / "docs"]:
+            if (release_docs / "doxygen.conf").exists():
+                api = run_doxygen(release_docs)
+                if api:
+                    return api
     raise RuntimeError(f"Doxygen found no public API in {release_name}")
+
+
+def find_api_files(docs_dir: Path, docs_path: Path) -> list:
+    """Get the paths in the repository that Doxygen reads the API from"""
+    config = (docs_dir / "doxygen.conf").read_text(encoding="utf-8")
+    config = config.replace("\\\n", " ")
+    paths = []
+    for match in re.finditer(r"^INPUT\s*=(.*)$", config, re.MULTILINE):
+        for path in match.group(1).split():
+            paths.append(os.path.normpath(docs_path / path))
+    return paths
 
 
 # =============================== Write the page ==============================
@@ -395,7 +428,14 @@ def link(name: str) -> str:
     return f"``{name}``"
 
 
-def list_symbols(title: str, symbols: dict, has_docs: bool) -> str:
+def write_heading(title: str, underline: str) -> str:
+    """Write the title of a section"""
+    # Some characters are two columns wide, and the line must be long enough
+    width = len(title.encode("utf-8"))
+    return f"{title}\n{underline * width}\n\n"
+
+
+def list_symbols(heading: str, symbols: dict, has_docs: bool) -> str:
     """Write a section that lists symbols, leaving out members of listed ones"""
     lines = []
     for name in sorted(symbols):
@@ -405,10 +445,10 @@ def list_symbols(title: str, symbols: dict, has_docs: bool) -> str:
         lines.append(f"- {symbols[name].kind} {shown_name}\n")
     if not lines:
         return ""
-    return f"{title}\n{'-' * len(title)}\n\n{''.join(lines)}\n"
+    return f"{heading}{''.join(lines)}\n"
 
 
-def list_changes(old_api: dict, new_api: dict) -> str:
+def list_changed(heading: str, old_api: dict, new_api: dict) -> str:
     """Write a section that shows how the symbols in both APIs changed"""
     section = ""
     for name in sorted(new_api):
@@ -428,7 +468,7 @@ def list_changes(old_api: dict, new_api: dict) -> str:
                         f"  .. code-block:: diff\n\n{''.join(lines)}\n")
     if not section:
         return ""
-    return f"Changed\n-------\n\n{section}"
+    return f"{heading}{section}"
 
 
 def without(api: dict, other: dict) -> dict:
@@ -440,22 +480,124 @@ def without(api: dict, other: dict) -> dict:
     return result
 
 
-def write_new_api(api: dict) -> str:
-    """Write the page of a version that starts a new API"""
-    return ("This version starts a new API, so this page lists all of it "
-            "instead of comparing it\nto an earlier version. Members are in "
-            "the docs of each class.\n\n"
-            + list_symbols("New", api, True))
+def compare(old_api: dict, new_api: dict, underline: str) -> str:
+    """Write the sections that list every difference, if there are any"""
+    return (list_symbols(write_heading("Added", underline),
+                         without(new_api, old_api), True)
+            + list_changed(write_heading("Changed", underline),
+                           old_api, new_api)
+            + list_symbols(write_heading("Removed", underline),
+                           without(old_api, new_api), False))
+
+
+def write_whole_api(reason: str, api: dict) -> str:
+    """Write the page that lists a whole API, after why it does"""
+    return (f"{reason}, so this page lists the whole API.\nMembers are in the "
+            "docs of each class.\n\n"
+            + list_symbols(write_heading("API", "-"), api, True))
 
 
 def write_comparison(old_name: str, old_api: dict, new_api: dict) -> str:
     """Write the page of a version that changes an earlier API"""
-    sections = (list_symbols("Added", without(new_api, old_api), True)
-                + list_changes(old_api, new_api)
-                + list_symbols("Removed", without(old_api, new_api), False))
-    if not sections:
+    changes = compare(old_api, new_api, "-")
+    if not changes:
         return f"The public API is the same as in {old_name}.\n"
-    return f"Changes to the public API since {old_name}.\n\n{sections}"
+    return f"Changes to the public API since {old_name}.\n\n{changes}"
+
+
+def write_commit(commit: str, repository_url: str, changes: str) -> str:
+    """Write the section of a commit, from a line of git's log"""
+    commit_id, date, subject = commit.split("\t", 2)
+    # Leave out what is only for the release tool, such as ":sparkles: (minor)"
+    subject = re.sub(r"^(:\w+:|[^\w\s(]+)\s*", "", subject.strip())
+    subject = re.sub(r"^\((minor|patch)\)\s*", "", subject)
+    subject = re.sub(r"([\\*`_|])", r"\\\1", subject)
+    name = f"``{commit_id[:7]}``"
+    if repository_url.startswith("https://github.com/"):
+        page = f"{repository_url.removesuffix('.git')}/commit/{commit_id}"
+        name = f"`{commit_id[:7]} <{page}>`__"
+    return (f"{write_heading(subject, '-')}Commit {name}, {date}\n\n{changes}")
+
+
+def write_history(repository_url: str,
+                  docs_dir: Path,
+                  docs_path: Path) -> str:
+    """
+    Write the page of a branch, which shows what each commit changed.
+
+    Args:
+        repository_url: URL of the library's git repository
+        docs_dir: Path to the docs of the branch
+        docs_path: Path of those docs in the repository, such as v4/docs
+
+    Returns:
+        str: The page, without its title
+    """
+    newest = run(["git", "rev-parse", "HEAD"], docs_dir).strip()
+    source = run(["git", "rev-parse", "--show-toplevel"], docs_dir).strip()
+    if run(["git", "rev-parse", "--is-shallow-repository"],
+           docs_dir).strip() == "true":
+        # CI downloads only the newest commit
+        source = repository_url
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        repository = Path(temp_dir)
+        run(["git", "init", "--quiet"], repository)
+        run(["git", "remote", "add", "origin", source], repository)
+        # Files are left out until a commit is checked out
+        download(["git", "fetch", "--quiet", "--filter=blob:none", "origin",
+                  newest], repository)
+        commits = run(["git", "log", "--first-parent", "--date=short",
+                       "--format=%H%x09%ad%x09%s",
+                       f"--max-count={SEARCHED_COMMITS + 1}", newest, "--",
+                       *find_api_files(docs_dir, docs_path)],
+                      repository).splitlines()
+
+        sections = []
+        new_commit = None
+        new_api = None
+        for commit in commits:
+            download(["git", "checkout", "--quiet", "--force",
+                      commit.split("\t")[0]], repository)
+            api = read_current_api(docs_dir, repository, docs_path)
+            if not api:
+                # The API was in other folders before this
+                break
+            if new_commit is not None:
+                changes = compare(api, new_api, "^")
+                if changes:
+                    sections.append(
+                        write_commit(new_commit, repository_url, changes))
+            if len(sections) == SHOWN_COMMITS:
+                break
+            new_commit = commit
+            new_api = api
+
+    if not sections:
+        return "No recent commit changed the public API.\n"
+    return ("The newest commits that changed the public API, newest first.\n\n"
+            + "\n".join(sections))
+
+
+def write_changes(docs_dir: Path, version: str, api: dict) -> str:
+    """Write the page, without its title. Raises if a comparison fails."""
+    repository_url = run(["git", "remote", "get-url", "origin"],
+                         docs_dir).strip()
+    top = run(["git", "rev-parse", "--show-toplevel"], docs_dir).strip()
+    docs_path = docs_dir.resolve().relative_to(Path(top).resolve())
+
+    release = parse_release(version.split("-")[0])
+    if release is None:
+        return write_history(repository_url, docs_dir, docs_path)
+    previous = find_previous_release(
+        release, list_releases(repository_url, docs_dir))
+    if previous is None:
+        return write_whole_api("This version starts a new API", api)
+    previous_name = f"{previous[0]}.{previous[1]}.{previous[2]}"
+    return write_comparison(
+        previous_name,
+        read_release_api(repository_url, previous_name, docs_dir, docs_path),
+        api)
 
 
 def write_page(docs_dir: Path, version: str) -> str:
@@ -464,27 +606,26 @@ def write_page(docs_dir: Path, version: str) -> str:
 
     Args:
         docs_dir: Path to the library's docs, after Doxygen has run
-        version: What is being documented, such as 4.23.2 or main
+        version: What is being documented: a version, such as 4.23.2 or
+            5.0.0-alpha.37, or anything else for a branch or commit
 
     Returns:
         str: The page
     """
-    new_api = read_api(docs_dir / "build" / "xml")
-    repository_url = run(["git", "remote", "get-url", "origin"],
-                         docs_dir).strip()
-    releases = list_releases(repository_url, docs_dir)
-    previous = find_previous_release(version, docs_dir, releases)
+    api = read_api(docs_dir / "build" / "xml")
+    try:
+        body = write_changes(docs_dir, version, api)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as error:
+        # The docs are still worth publishing
+        logger.warning(f"⚠️ Could not compare the API: {error}")
+        body = write_whole_api("The comparison with earlier code failed", api)
+    return f"{write_heading('API changes', '=')}{body}"
 
-    if previous is None:
-        body = write_new_api(new_api)
-    else:
-        previous_name = f"{previous[0]}.{previous[1]}.{previous[2]}"
-        top = run(["git", "rev-parse", "--show-toplevel"], docs_dir).strip()
-        docs_path = docs_dir.resolve().relative_to(Path(top).resolve())
-        old_api = read_release_api(repository_url, previous_name, docs_dir,
-                                   docs_path)
-        body = write_comparison(previous_name, old_api, new_api)
-    return f"API changes\n===========\n\n{body}"
+
+def add_index_link(index: str) -> str:
+    """Link to the page right below the title of the docs' first page"""
+    return re.sub(r"^(\S.*\n=+\n)", lambda title: title.group(1) + INDEX_LINK,
+                  index, count=1, flags=re.MULTILINE)
 
 
 @contextmanager
@@ -500,7 +641,8 @@ def added_to_docs(docs_dir: Path, page: str):
     index = index_path.read_bytes()
     try:
         page_path.write_text(page, encoding="utf-8")
-        index_path.write_bytes(index + INDEX_LINK.encode())
+        index_path.write_text(add_index_link(index.decode("utf-8")),
+                              encoding="utf-8")
         yield
     finally:
         index_path.write_bytes(index)

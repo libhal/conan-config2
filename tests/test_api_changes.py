@@ -31,34 +31,48 @@ RELEASES = [(0, 1, 0), (1, 0, 0), (1, 1, 0), (1, 1, 4), (1, 2, 0), (2, 0, 0),
 
 
 class PreviousReleaseTest(unittest.TestCase):
-    def check(self, version, expected, docs="docs", releases=RELEASES):
-        previous = api_changes.find_previous_release(
-            version, Path("/library") / docs, releases)
+    def check(self, version, expected, releases=RELEASES):
+        previous = api_changes.find_previous_release(version, releases)
         self.assertEqual(previous, expected)
 
     def test_minor_version_uses_newest_patch_of_previous_minor(self):
-        self.check("1.2.0", (1, 1, 4))
+        self.check((1, 2, 0), (1, 1, 4))
 
     def test_patch_version_skips_its_own_minor_version(self):
-        self.check("1.2.3", (1, 1, 4))
+        self.check((1, 2, 3), (1, 1, 4))
 
     def test_first_version_of_a_major_line_is_new(self):
-        self.check("2.0.0", None)
-
-    def test_prerelease_of_a_major_line_is_new(self):
-        self.check("3.0.0-alpha.7", None)
-
-    def test_branch_uses_newest_release_of_its_folder(self):
-        self.check("main", (1, 2, 0), docs="v1/docs")
-
-    def test_branch_without_a_version_folder_uses_newest_release(self):
-        self.check("main", (2, 1, 0))
-
-    def test_branch_of_an_unreleased_line_is_new(self):
-        self.check("main", None, docs="v3/docs")
+        self.check((2, 0, 0), None)
 
     def test_library_without_releases_is_new(self):
-        self.check("main", None, releases=[])
+        self.check((1, 2, 0), None, releases=[])
+
+
+class PageTest(unittest.TestCase):
+    def write_commit(self, subject, url="https://github.com/libhal/a.git"):
+        return api_changes.write_commit(
+            f"0123456789\t2026-12-15\t{subject}", url, "changes")
+
+    def test_commit_title_leaves_out_release_keywords(self):
+        for subject in [":bug: (patch) Fix a_b (#1)",
+                        "\U0001f41b (patch) Fix a_b (#1)",
+                        " :sparkles: (minor) Fix a_b (#1)",
+                        "Fix a_b (#1)"]:
+            with self.subTest(subject=subject):
+                self.assertTrue(self.write_commit(subject).startswith(
+                    "Fix a\\_b (#1)\n-"))
+
+    def test_commit_links_to_github(self):
+        self.assertIn("<https://github.com/libhal/a/commit/0123456789>",
+                      self.write_commit("Fix"))
+
+    def test_index_link_goes_below_the_title(self):
+        for before in ["", "\n"]:
+            index = api_changes.add_index_link(
+                f"{before}Title\n=====\n\nText\n\nOther\n=====\n")
+            self.assertEqual(index.count("api_changes"), 1)
+            self.assertLess(index.index("====="), index.index("api_changes"))
+            self.assertLess(index.index("api_changes"), index.index("Text"))
 
 
 @unittest.skipUnless(shutil.which("doxygen"), "Requires Doxygen on PATH")
@@ -145,7 +159,8 @@ class ComparisonTest(unittest.TestCase):
             "struct hash<hal::a> {}; }")
 
     def test_new_api_lists_everything(self):
-        page = api_changes.write_new_api(
+        page = api_changes.write_whole_api(
+            "This version starts a new API",
             self.read_api("namespace hal { struct a {}; void b(); }"))
         self.assertIn("starts a new API", page)
         self.assertIn("- struct :cpp:any:`hal::a`", page)

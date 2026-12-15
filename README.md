@@ -70,10 +70,11 @@ changed and removed:
   such as 4.23.2 with 4.22.0.
 - The first version of a major line, such as 5.0.0 and its alphas, starts a new
   API, so its page lists everything.
-- `main` is compared with the newest release of its major line.
+- `main`, and any other label that isn't a version, shows what each of the newest
+  commits changed.
 
-The earlier release is downloaded from the `origin` remote. If that fails, the
-page is left out, or the build fails with `--warnings-as-errors`.
+Earlier code is downloaded from the `origin` remote. If that fails, the page
+lists the whole API and says that the comparison failed.
 
 **Prerequisites:**
 

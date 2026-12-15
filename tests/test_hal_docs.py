@@ -75,9 +75,12 @@ class DocsCommandTest(unittest.TestCase):
             capture_output=True,
         )
 
-    def release(self, version):
+    def commit(self, subject):
         self.git("add", ".")
-        self.git("commit", "--quiet", "--allow-empty", "-m", version)
+        self.git("commit", "--quiet", "-m", subject)
+
+    def release(self, version):
+        self.commit(version)
         self.git("tag", version)
 
     def run_docs(self, *flags):
@@ -164,19 +167,33 @@ class DocsCommandTest(unittest.TestCase):
         self.assertEqual((self.docs / "index.rst").read_text(), index)
         self.assertFalse((self.docs / "api_changes.rst").exists())
 
-    def test_unreachable_releases_skip_the_changes_page(self):
-        self.git("remote", "set-url", "origin", str(self.root / "missing"))
-        result = self.run_docs()
+    def test_branch_shows_what_each_commit_changed(self):
+        self.header.write_text(
+            "/** @file */\n/** A type. */\nstruct thing {};\n"
+            "/** A type. */\nstruct second_thing {};\n"
+        )
+        self.commit("Add the second thing")
+        (self.docs.parent / "other.txt").write_text("Not part of the API\n")
+        self.commit("Add a file that the docs don't read")
+        self.header.write_text(
+            "/** @file */\n/** A type. */\nstruct second_thing {};\n"
+        )
+        self.commit("Remove the first thing")
+        result = self.run_docs("--warnings-as-errors", "--doc_version", "main")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Skipping the API changes page", result.stderr)
-        self.assertTrue((self.docs / "build/local/index.html").exists())
-        self.assertFalse((self.docs / "build/local/api_changes.html").exists())
+        page = (self.docs / "build/main/api_changes.html").read_text()
+        self.assertLess(page.index("<h2>Remove the first thing"),
+                        page.index("<h2>Add the second thing"))
+        self.assertNotIn("Add a file", page)
 
-    def test_strict_build_rejects_unreachable_releases(self):
+    def test_failed_comparison_still_builds_the_docs(self):
         self.git("remote", "set-url", "origin", str(self.root / "missing"))
-        result = self.run_docs("--warnings-as-errors")
-        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Could not write the API changes page", result.stderr)
+        result = self.run_docs("--warnings-as-errors", "--doc_version", "1.1.0")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Could not compare the API", result.stderr)
+        page = (self.docs / "build/1.1.0/api_changes.html").read_text()
+        self.assertIn("The comparison with earlier code failed", page)
+        self.assertIn("thing", page)
 
 
 if __name__ == "__main__":
