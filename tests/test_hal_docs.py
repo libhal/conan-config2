@@ -50,14 +50,38 @@ class DocsCommandTest(unittest.TestCase):
             'project = "docs-test"\nexclude_patterns = ["build"]\n'
         )
         (self.docs / "index.rst").write_text("Docs test\n=========\n")
-        (self.docs / "api.hpp").write_text(
+        self.header = self.docs.parent / "include/api.hpp"
+        self.header.parent.mkdir()
+        self.header.write_text(
             "/** @file */\n/** A documented type. */\nstruct thing {};\n"
         )
         (self.docs / "doxygen.conf").write_text(
-            "INPUT = api.hpp\n"
+            "INPUT = ../include/api.hpp\n"
             "GENERATE_HTML = NO\nGENERATE_LATEX = NO\nGENERATE_XML = YES\n"
             "OUTPUT_DIRECTORY = build\nQUIET = YES\nWARN_AS_ERROR = YES\n"
         )
+        # The API changes page downloads earlier releases from origin
+        self.git("init", "--quiet")
+        self.git("remote", "add", "origin", str(self.docs.parent))
+        self.release("1.0.0")
+
+    def git(self, *arguments):
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@localhost",
+             "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false",
+             *arguments],
+            cwd=self.docs.parent,
+            check=True,
+            capture_output=True,
+        )
+
+    def commit(self, subject):
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", subject)
+
+    def release(self, version):
+        self.commit(version)
+        self.git("tag", version)
 
     def run_docs(self, *flags):
         return subprocess.run(
@@ -81,6 +105,7 @@ class DocsCommandTest(unittest.TestCase):
         for name in (
             "profiles/hal/tc/llvm",
             "settings_user.yml",
+            "extensions/commands/api_changes.py",
             "extensions/commands/cmd_hal.py",
         ):
             with self.subTest(installed=name):
@@ -117,6 +142,58 @@ class DocsCommandTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Doxygen failed", result.stderr)
         self.assertFalse((self.docs / "build/local/index.html").exists())
+
+    def test_changes_page_compares_with_previous_minor_version(self):
+        self.header.write_text(
+            "/** @file */\n/** A documented type. */\nstruct thing {};\n"
+            "/** A new type. */\nstruct other_thing {};\n"
+        )
+        index = (self.docs / "index.rst").read_text()
+        result = self.run_docs("--warnings-as-errors", "--doc_version", "1.1.0")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        page = (self.docs / "build/1.1.0/api_changes.html").read_text()
+        self.assertIn("since 1.0.0", page)
+        self.assertIn("other_thing", page)
+        home = (self.docs / "build/1.1.0/index.html").read_text()
+        self.assertIn('href="api_changes.html"', home)
+        # The build must leave the library's own files as they were
+        self.assertEqual((self.docs / "index.rst").read_text(), index)
+        self.assertFalse((self.docs / "api_changes.rst").exists())
+
+    def test_failed_sphinx_build_restores_the_docs(self):
+        self.add_sphinx_warning()
+        index = (self.docs / "index.rst").read_text()
+        self.assertNotEqual(self.run_docs("--warnings-as-errors").returncode, 0)
+        self.assertEqual((self.docs / "index.rst").read_text(), index)
+        self.assertFalse((self.docs / "api_changes.rst").exists())
+
+    def test_branch_shows_what_each_commit_changed(self):
+        self.header.write_text(
+            "/** @file */\n/** A type. */\nstruct thing {};\n"
+            "/** A type. */\nstruct second_thing {};\n"
+        )
+        self.commit("Add the second thing")
+        (self.docs.parent / "other.txt").write_text("Not part of the API\n")
+        self.commit("Add a file that the docs don't read")
+        self.header.write_text(
+            "/** @file */\n/** A type. */\nstruct second_thing {};\n"
+        )
+        self.commit("Remove the first thing")
+        result = self.run_docs("--warnings-as-errors", "--doc_version", "main")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        page = (self.docs / "build/main/api_changes.html").read_text()
+        self.assertLess(page.index("<h2>Remove the first thing"),
+                        page.index("<h2>Add the second thing"))
+        self.assertNotIn("Add a file", page)
+
+    def test_failed_comparison_still_builds_the_docs(self):
+        self.git("remote", "set-url", "origin", str(self.root / "missing"))
+        result = self.run_docs("--warnings-as-errors", "--doc_version", "1.1.0")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Could not compare the API", result.stderr)
+        page = (self.docs / "build/1.1.0/api_changes.html").read_text()
+        self.assertIn("The comparison with earlier code failed", page)
+        self.assertIn("thing", page)
 
 
 if __name__ == "__main__":

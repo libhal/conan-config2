@@ -63,6 +63,19 @@ python3 -m unittest discover -s tests -v
 The regression tests also run in GitHub Actions on pull requests and pushes to
 `main`, using real Conan, Doxygen and Sphinx installations.
 
+Each build adds an "API changes" page to the docs, which lists what was added,
+changed and removed:
+
+- A version is compared with the newest release of the previous minor version,
+  such as 4.23.2 with 4.22.0.
+- The first version of a major line, such as 5.0.0 and its alphas, starts a new
+  API, so its page lists everything.
+- `main`, and any other label that isn't a version, shows what each of the newest
+  commits changed.
+
+Earlier code is downloaded from the `origin` remote. If that fails, the page
+lists the whole API and says that the comparison failed.
+
 **Prerequisites:**
 
 - `doxygen` installed on your system
