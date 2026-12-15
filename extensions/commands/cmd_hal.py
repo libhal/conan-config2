@@ -18,6 +18,9 @@ import logging
 import subprocess
 import os
 
+import api_changes
+
+from contextlib import nullcontext
 from pathlib import Path
 from conan.api.conan_api import ConanAPI
 from conan.api.model import Remote
@@ -200,7 +203,20 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
         logger.error("❌ Doxygen timed out")
         raise ConanException("API documentation generation failed")
 
-    # Step 2: Run sphinx-build from docs/
+    # Step 2: Write the API changes page
+    logger.info("🔍 Comparing the API with the previous minor version...")
+    changes_page = nullcontext()
+    try:
+        page = api_changes.write_page(DOCS_DIR, VERSION_LABEL)
+        changes_page = api_changes.added_to_docs(DOCS_DIR, page)
+        logger.info("✅ API changes page written")
+    except (RuntimeError, OSError, subprocess.SubprocessError) as error:
+        if args.warnings_as_errors:
+            logger.error(f"❌ Could not write the API changes page: {error}")
+            raise ConanException("API documentation generation failed")
+        logger.warning(f"⚠️ Skipping the API changes page: {error}")
+
+    # Step 3: Run sphinx-build from docs/
     logger.info("📚 Running sphinx-build...")
     env = {**os.environ, "LIBHAL_API_VERSION": VERSION_LABEL}
     if VERSION_LABEL == "local":
@@ -211,11 +227,12 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
             # Re-read sources so a previous permissive build cannot hide warnings.
             sphinx_command.extend(["-W", "--keep-going", "-E"])
         sphinx_command.extend([".", str(output_dir)])
-        result = subprocess.run(
-            sphinx_command,
-            cwd=str(DOCS_DIR),
-            env=env,
-            timeout=120)
+        with changes_page:
+            result = subprocess.run(
+                sphinx_command,
+                cwd=str(DOCS_DIR),
+                env=env,
+                timeout=120)
         if result.returncode != 0:
             logger.error("❌ Sphinx build failed")
             logger.error("""
@@ -234,7 +251,7 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
         logger.error("❌ Sphinx build timed out")
         raise ConanException("API documentation generation failed")
 
-    # Step 3: Optionally open in browser
+    # Step 4: Optionally open in browser
     if args.open:
         import webbrowser
         index_file = output_dir / "index.html"
