@@ -180,7 +180,7 @@ See the "Toolchain Version Strategy" section below for guidance on which to use.
 Board Support Package profiles:
 
 - mod-lpc40-v5
-- mod-stm32f1-v4, mod-stm32f1-v5
+- mod-stm32f1-v4, mod-stm32f1-v5, mod-stm32f1-p7
 
 > [!important]
 > When using MCU profiles, use the `-pr:a` (apply to all) flag instead of `-pr`
