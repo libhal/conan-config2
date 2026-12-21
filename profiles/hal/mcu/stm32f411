@@ -13,7 +13,4 @@ libc=custom
 
 {% include "default" %}
 
-[options]
-llvm-toolchain/*:use_semihosting=False
-
 {% endif %}
