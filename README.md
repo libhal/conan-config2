@@ -76,6 +76,23 @@ changed and removed:
 Earlier code is downloaded from the `origin` remote. If that fails, the page
 lists the whole API and says that the comparison failed.
 
+Names from the libraries a library requires, such as a base class from
+libhal, link to those libraries' docs on the
+[API site](https://libhal.github.io/api/):
+
+- The libraries come from the `requirements()` of the `conanfile.py` next to
+  the docs directory. Only those with `main` docs on the API site are linked.
+- Each link goes to the library's `main` docs, which are always there, while
+  each alpha's docs are removed when the next alpha is published.
+- The build adds Sphinx's intersphinx extension and the links to `conf.py`,
+  and puts `conf.py` back afterwards. Links that `conf.py` already has are
+  kept.
+- If the recipe or the API site's list of libraries can't be read, the docs
+  build without these links.
+- A name written with template arguments, such as
+  `mem::scatter_span<hal::byte const>`, stays plain text: Sphinx doesn't
+  resolve those in another library's docs.
+
 **Prerequisites:**
 
 - `doxygen` installed on your system
