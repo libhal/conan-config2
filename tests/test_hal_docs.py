@@ -106,6 +106,7 @@ class DocsCommandTest(unittest.TestCase):
             "profiles/hal/tc/llvm",
             "settings_user.yml",
             "extensions/commands/api_changes.py",
+            "extensions/commands/docs_links.py",
             "extensions/commands/cmd_hal.py",
         ):
             with self.subTest(installed=name):
@@ -194,6 +195,35 @@ class DocsCommandTest(unittest.TestCase):
         page = (self.docs / "build/1.1.0/api_changes.html").read_text()
         self.assertIn("The comparison with earlier code failed", page)
         self.assertIn("thing", page)
+
+    def test_names_from_required_libraries_link_to_their_docs(self):
+        # Setup
+        # Downloads the API site's list of libraries and libhal's inventory.
+        # mp-units has no docs on the API site, so it gets no link.
+        (self.docs.parent / "conanfile.py").write_text(
+            "from conan import ConanFile\n\n\n"
+            "class Library(ConanFile):\n"
+            '    name = "docs-test"\n\n'
+            "    def requirements(self):\n"
+            '        self.requires("libhal/[>=5.0.0-alpha.1 <6, '
+            'include_prerelease]")\n'
+            '        self.requires("mp-units/2.6.0")\n'
+        )
+        (self.docs / "index.rst").write_text(
+            "Docs test\n=========\n\nUses :cpp:class:`hal::basic_lock`.\n"
+        )
+        conf = (self.docs / "conf.py").read_text()
+
+        # Exercise
+        result = self.run_docs("--warnings-as-errors")
+
+        # Verify
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Linking the docs of libhal", result.stderr)
+        self.assertNotIn("mp-units", result.stderr)
+        home = (self.docs / "build/local/index.html").read_text()
+        self.assertIn('href="https://libhal.github.io/api/libhal/main/', home)
+        self.assertEqual((self.docs / "conf.py").read_text(), conf)
 
 
 if __name__ == "__main__":

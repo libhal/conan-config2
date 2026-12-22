@@ -19,6 +19,7 @@ import subprocess
 import os
 
 import api_changes
+import docs_links
 
 from pathlib import Path
 from conan.api.conan_api import ConanAPI
@@ -207,7 +208,12 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
     changes_page = api_changes.write_page(DOCS_DIR, VERSION_LABEL)
     logger.info("✅ API changes page written")
 
-    # Step 3: Run sphinx-build from docs/
+    # Step 3: Link the docs of the libraries this one requires
+    links = docs_links.find_links(conan_api, DOCS_DIR)
+    if links:
+        logger.info(f"🔗 Linking the docs of {', '.join(links)}")
+
+    # Step 4: Run sphinx-build from docs/
     logger.info("📚 Running sphinx-build...")
     env = {**os.environ, "LIBHAL_API_VERSION": VERSION_LABEL}
     if VERSION_LABEL == "local":
@@ -218,7 +224,8 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
             # Re-read sources so a previous permissive build cannot hide warnings.
             sphinx_command.extend(["-W", "--keep-going", "-E"])
         sphinx_command.extend([".", str(output_dir)])
-        with api_changes.added_to_docs(DOCS_DIR, changes_page):
+        with (api_changes.added_to_docs(DOCS_DIR, changes_page),
+              docs_links.added_to_conf(DOCS_DIR, links)):
             result = subprocess.run(
                 sphinx_command,
                 cwd=str(DOCS_DIR),
@@ -242,7 +249,7 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
         logger.error("❌ Sphinx build timed out")
         raise ConanException("API documentation generation failed")
 
-    # Step 4: Optionally open in browser
+    # Step 5: Optionally open in browser
     if args.open:
         import webbrowser
         index_file = output_dir / "index.html"
