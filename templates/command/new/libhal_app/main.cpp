@@ -16,14 +16,13 @@ int main()
   using namespace std::chrono_literals;
 
   auto led = resources::status_led();
-  auto console = resources::console();
 
-  hal::write(*console, "Starting {{ name }}...\n");
+  std::printf("Starting {{ name }}...\n");
 
   // Toggle the status LED and print a count every half second
   for (hal::u32 count = 0; true; count++) {
     led->level(not led->level());
-    hal::print<32>(*console, "count = %" PRIu32 "\n", count);
+    std::printf("count = %" PRIu32 "\n", count);
     hal::sleep_for(500ms);
   }
 }
