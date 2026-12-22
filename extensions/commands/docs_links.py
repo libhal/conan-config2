@@ -20,6 +20,8 @@ that library's docs on the API site, through Sphinx's intersphinx extension.
 The libraries come from the requirements() of the recipe next to the docs
 directory. Each link goes to the library's main docs: they always exist, while
 the docs of each alpha are removed when the next alpha is published.
+
+The docs_names extension finds the names that Sphinx leaves as plain text.
 """
 
 import contextlib
@@ -86,25 +88,32 @@ def find_links(conan_api, docs_dir: Path) -> dict:
 
 def conf_addition(links: dict) -> str:
     """
-    Python to append to a docs conf.py, which turns on intersphinx and links
-    to each library in links.
+    Python to append to a docs conf.py, which turns on intersphinx and the
+    docs_names extension, and links to each library in links.
 
     A link that conf.py already has, by name or by address, is left as it is.
     """
     return f'''
 
-# Added by conan hal docs for this build only: names from the libraries this
-# one requires link to their docs.
-extensions = list(globals().get("extensions", []))
-if "sphinx.ext.intersphinx" not in extensions:
-    extensions.append("sphinx.ext.intersphinx")
-intersphinx_mapping = dict(globals().get("intersphinx_mapping", {{}}))
-_libhal_linked = [target[0] for target in intersphinx_mapping.values()]
-for _libhal_name, _libhal_address in {links!r}.items():
-    if (_libhal_name not in intersphinx_mapping
-            and _libhal_address not in _libhal_linked):
-        intersphinx_mapping[_libhal_name] = (_libhal_address, None)
-del _libhal_linked, _libhal_name, _libhal_address
+
+# Added by conan hal docs for this build only: C++ names link to their docs,
+# in this library and in the ones it requires.
+def _link_names(settings):
+    extensions = list(settings.get("extensions", []))
+    for extension in ("sphinx.ext.intersphinx", "docs_names"):
+        if extension not in extensions:
+            extensions.append(extension)
+    mapping = dict(settings.get("intersphinx_mapping", {{}}))
+    addresses = [target[0] for target in mapping.values()]
+    for name, address in {links!r}.items():
+        if name not in mapping and address not in addresses:
+            mapping[name] = (address, None)
+    settings["extensions"] = extensions
+    settings["intersphinx_mapping"] = mapping
+
+
+_link_names(globals())
+del _link_names
 '''
 
 
@@ -116,9 +125,6 @@ def added_to_conf(docs_dir: Path, links: dict):
     conf.py is put back on exit, so a build leaves nothing behind in the
     library's repository.
     """
-    if not links:
-        yield
-        return
     conf_path = docs_dir / "conf.py"
     conf = conf_path.read_bytes()
     try:

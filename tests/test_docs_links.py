@@ -30,10 +30,10 @@ LINKS = {
 }
 
 
-def run_conf(conf: str) -> dict:
+def run_conf(conf: str, links: dict = LINKS) -> dict:
     """The settings that conf.py, with the links added, leaves behind."""
     settings = {}
-    exec(conf + docs_links.conf_addition(LINKS), settings)
+    exec(conf + docs_links.conf_addition(links), settings)
     return settings
 
 
@@ -44,7 +44,7 @@ class ConfAdditionTest(unittest.TestCase):
 
         # Verify
         self.assertEqual(settings["extensions"],
-                         ["breathe", "sphinx.ext.intersphinx"])
+                         ["breathe", "sphinx.ext.intersphinx", "docs_names"])
         self.assertEqual(settings["intersphinx_mapping"], {
             "libhal": ("https://libhal.github.io/api/libhal/main/", None),
             "libhal-util": ("https://libhal.github.io/api/libhal-util/main/",
@@ -56,7 +56,8 @@ class ConfAdditionTest(unittest.TestCase):
         settings = run_conf('project = "test"\n')
 
         # Verify
-        self.assertEqual(settings["extensions"], ["sphinx.ext.intersphinx"])
+        self.assertEqual(settings["extensions"],
+                         ["sphinx.ext.intersphinx", "docs_names"])
         self.assertEqual(len(settings["intersphinx_mapping"]), 2)
 
     def test_keeps_the_links_conf_py_already_has(self):
@@ -77,11 +78,20 @@ class ConfAdditionTest(unittest.TestCase):
 
         # Verify
         self.assertEqual(settings["extensions"],
-                         ["breathe", "sphinx.ext.intersphinx"])
+                         ["breathe", "sphinx.ext.intersphinx", "docs_names"])
         self.assertEqual(settings["intersphinx_mapping"], {
             "libhal": ("https://example.com/libhal/", None),
             "util": ("https://libhal.github.io/api/libhal-util/main/", None),
         })
+
+    def test_links_names_without_other_libraries(self):
+        # Exercise
+        settings = run_conf("", {})
+
+        # Verify
+        self.assertEqual(settings["extensions"],
+                         ["sphinx.ext.intersphinx", "docs_names"])
+        self.assertEqual(settings["intersphinx_mapping"], {})
 
     def test_leaves_no_helper_names_behind(self):
         # Exercise
@@ -109,11 +119,6 @@ class AddedToConfTest(unittest.TestCase):
 
         # Verify
         self.assertEqual(self.conf.read_text(), 'project = "test"\n')
-
-    def test_no_links_leave_conf_py_alone(self):
-        # Exercise + Verify
-        with docs_links.added_to_conf(self.docs, {}):
-            self.assertEqual(self.conf.read_text(), 'project = "test"\n')
 
     def test_docs_without_a_recipe_have_no_links(self):
         # Exercise + Verify
