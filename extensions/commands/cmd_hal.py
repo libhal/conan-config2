@@ -18,8 +18,10 @@ import logging
 import subprocess
 import os
 
-import api_changes
-import docs_links
+# Conan installs every configuration's modules into one folder, so ours start
+# with libhal_ to stay apart from others.
+import libhal_api_changes
+import libhal_docs_links
 
 from pathlib import Path
 from conan.api.conan_api import ConanAPI
@@ -205,11 +207,11 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
 
     # Step 2: Write the API changes page
     logger.info("🔍 Looking for API changes...")
-    changes_page = api_changes.write_page(DOCS_DIR, VERSION_LABEL)
+    changes_page = libhal_api_changes.write_page(DOCS_DIR, VERSION_LABEL)
     logger.info("✅ API changes page written")
 
     # Step 3: Link the docs of the libraries this one requires
-    links = docs_links.find_links(conan_api, DOCS_DIR)
+    links = libhal_docs_links.find_links(conan_api, DOCS_DIR)
     if links:
         logger.info(f"🔗 Linking the docs of {', '.join(links)}")
 
@@ -218,8 +220,8 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
     env = {**os.environ, "LIBHAL_API_VERSION": VERSION_LABEL}
     if VERSION_LABEL == "local":
         env["LIBHAL_LOCAL_BUILD"] = "1"
-    # Lets Sphinx find the docs_names extension
-    python_path = [str(Path(docs_links.__file__).parent)]
+    # Lets Sphinx find the libhal_docs_names extension
+    python_path = [str(Path(libhal_docs_links.__file__).parent)]
     if "PYTHONPATH" in env:
         python_path.append(env["PYTHONPATH"])
     env["PYTHONPATH"] = os.pathsep.join(python_path)
@@ -229,8 +231,8 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
             # Re-read sources so a previous permissive build cannot hide warnings.
             sphinx_command.extend(["-W", "--keep-going", "-E"])
         sphinx_command.extend([".", str(output_dir)])
-        with (api_changes.added_to_docs(DOCS_DIR, changes_page),
-              docs_links.added_to_conf(DOCS_DIR, links)):
+        with (libhal_api_changes.added_to_docs(DOCS_DIR, changes_page),
+              libhal_docs_links.added_to_conf(DOCS_DIR, links)):
             result = subprocess.run(
                 sphinx_command,
                 cwd=str(DOCS_DIR),

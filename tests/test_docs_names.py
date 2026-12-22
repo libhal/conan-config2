@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Check which C++ names docs_names links, with real Sphinx builds."""
+"""Check which C++ names libhal_docs_names links, with real Sphinx builds."""
 
 from pathlib import Path
 import shutil
@@ -24,7 +24,7 @@ import unittest
 COMMANDS = Path(__file__).resolve().parents[1] / "extensions/commands"
 sys.path.insert(0, str(COMMANDS))
 
-import docs_names
+import libhal_docs_names
 
 # The docs of another library: an interface, a template and a free function
 OTHER_LIBRARY = """
@@ -69,7 +69,7 @@ class NameToLookUpTest(unittest.TestCase):
             ("hal::make_owner<T>(...)", "hal::make_owner"),
         ):
             with self.subTest(text=text):
-                self.assertEqual(docs_names.name_to_look_up(text), name)
+                self.assertEqual(libhal_docs_names.name_to_look_up(text), name)
 
     def test_other_code(self):
         for text in ("can", "p_buffer", "nullptr", "std::span", "sizeof(x)",
@@ -77,7 +77,7 @@ class NameToLookUpTest(unittest.TestCase):
                      "hal::operator<<", "a < b", "x += 1", "0x68", "",
                      "current_waiter().sleep_for(p_duration)"):
             with self.subTest(text=text):
-                self.assertEqual(docs_names.name_to_look_up(text), "")
+                self.assertEqual(libhal_docs_names.name_to_look_up(text), "")
 
 
 @unittest.skipUnless(shutil.which("sphinx-build"), "Requires Sphinx on PATH")
@@ -109,7 +109,7 @@ class LinkNamesTest(unittest.TestCase):
         page = self.build(
             "library", LIBRARY.format(text=f"See ``{code}`` here."),
             f"import sys\nsys.path.insert(0, {str(COMMANDS)!r})\n"
-            'extensions = ["docs_names"]\n'
+            'extensions = ["libhal_docs_names"]\n'
             'intersphinx_mapping = {"other": '
             f'("https://other.test/", {str(inventory)!r})}}\n')
         self.page = page

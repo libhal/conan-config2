@@ -105,9 +105,9 @@ class DocsCommandTest(unittest.TestCase):
         for name in (
             "profiles/hal/tc/llvm",
             "settings_user.yml",
-            "extensions/commands/api_changes.py",
-            "extensions/commands/docs_links.py",
-            "extensions/commands/docs_names.py",
+            "extensions/commands/libhal_api_changes.py",
+            "extensions/commands/libhal_docs_links.py",
+            "extensions/commands/libhal_docs_names.py",
             "extensions/commands/cmd_hal.py",
         ):
             with self.subTest(installed=name):
