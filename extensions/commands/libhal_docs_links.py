@@ -21,7 +21,8 @@ The libraries come from the requirements() of the recipe next to the docs
 directory. Each link goes to the library's main docs: they always exist, while
 the docs of each alpha are removed when the next alpha is published.
 
-The docs_names extension finds the names that Sphinx leaves as plain text.
+The libhal_docs_names extension finds the names that Sphinx leaves as plain
+text.
 """
 
 import contextlib
@@ -89,7 +90,7 @@ def find_links(conan_api, docs_dir: Path) -> dict:
 def conf_addition(links: dict) -> str:
     """
     Python to append to a docs conf.py, which turns on intersphinx and the
-    docs_names extension, and links to each library in links.
+    libhal_docs_names extension, and links to each library in links.
 
     A link that conf.py already has, by name or by address, is left as it is.
     """
@@ -100,7 +101,7 @@ def conf_addition(links: dict) -> str:
 # in this library and in the ones it requires.
 def _link_names(settings):
     extensions = list(settings.get("extensions", []))
-    for extension in ("sphinx.ext.intersphinx", "docs_names"):
+    for extension in ("sphinx.ext.intersphinx", "libhal_docs_names"):
         if extension not in extensions:
             extensions.append(extension)
     mapping = dict(settings.get("intersphinx_mapping", {{}}))

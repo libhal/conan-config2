@@ -24,7 +24,7 @@ import unittest
 sys.path.insert(
     0, str(Path(__file__).resolve().parents[1] / "extensions/commands"))
 
-import api_changes
+import libhal_api_changes
 
 RELEASES = [(0, 1, 0), (1, 0, 0), (1, 1, 0), (1, 1, 4), (1, 2, 0), (2, 0, 0),
             (2, 1, 0)]
@@ -32,7 +32,7 @@ RELEASES = [(0, 1, 0), (1, 0, 0), (1, 1, 0), (1, 1, 4), (1, 2, 0), (2, 0, 0),
 
 class PreviousReleaseTest(unittest.TestCase):
     def check(self, version, expected, releases=RELEASES):
-        previous = api_changes.find_previous_release(version, releases)
+        previous = libhal_api_changes.find_previous_release(version, releases)
         self.assertEqual(previous, expected)
 
     def test_minor_version_uses_newest_patch_of_previous_minor(self):
@@ -50,7 +50,7 @@ class PreviousReleaseTest(unittest.TestCase):
 
 class PageTest(unittest.TestCase):
     def write_commit(self, subject, url="https://github.com/libhal/a.git"):
-        return api_changes.write_commit(
+        return libhal_api_changes.write_commit(
             f"0123456789\t2026-12-15\t{subject}", url, "changes")
 
     def test_commit_title_leaves_out_release_keywords(self):
@@ -68,7 +68,7 @@ class PageTest(unittest.TestCase):
 
     def test_index_link_goes_below_the_title(self):
         for before in ["", "\n"]:
-            index = api_changes.add_index_link(
+            index = libhal_api_changes.add_index_link(
                 f"{before}Title\n=====\n\nText\n\nOther\n=====\n")
             self.assertEqual(index.count("api_changes"), 1)
             self.assertLess(index.index("====="), index.index("api_changes"))
@@ -90,10 +90,10 @@ class ComparisonTest(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
-            return api_changes.read_api(Path(folder) / "xml")
+            return libhal_api_changes.read_api(Path(folder) / "xml")
 
     def compare(self, old_code, new_code):
-        return api_changes.write_comparison(
+        return libhal_api_changes.write_comparison(
             "1.0.0", self.read_api(old_code), self.read_api(new_code))
 
     def check_unchanged(self, old_code, new_code):
@@ -159,7 +159,7 @@ class ComparisonTest(unittest.TestCase):
             "struct hash<hal::a> {}; }")
 
     def test_new_api_lists_everything(self):
-        page = api_changes.write_whole_api(
+        page = libhal_api_changes.write_whole_api(
             "This version starts a new API",
             self.read_api("namespace hal { struct a {}; void b(); }"))
         self.assertIn("starts a new API", page)

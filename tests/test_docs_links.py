@@ -22,7 +22,7 @@ import unittest
 sys.path.insert(
     0, str(Path(__file__).resolve().parents[1] / "extensions/commands"))
 
-import docs_links
+import libhal_docs_links
 
 LINKS = {
     "libhal": "https://libhal.github.io/api/libhal/main/",
@@ -33,7 +33,7 @@ LINKS = {
 def run_conf(conf: str, links: dict = LINKS) -> dict:
     """The settings that conf.py, with the links added, leaves behind."""
     settings = {}
-    exec(conf + docs_links.conf_addition(links), settings)
+    exec(conf + libhal_docs_links.conf_addition(links), settings)
     return settings
 
 
@@ -44,7 +44,8 @@ class ConfAdditionTest(unittest.TestCase):
 
         # Verify
         self.assertEqual(settings["extensions"],
-                         ["breathe", "sphinx.ext.intersphinx", "docs_names"])
+                         ["breathe", "sphinx.ext.intersphinx",
+                          "libhal_docs_names"])
         self.assertEqual(settings["intersphinx_mapping"], {
             "libhal": ("https://libhal.github.io/api/libhal/main/", None),
             "libhal-util": ("https://libhal.github.io/api/libhal-util/main/",
@@ -57,7 +58,7 @@ class ConfAdditionTest(unittest.TestCase):
 
         # Verify
         self.assertEqual(settings["extensions"],
-                         ["sphinx.ext.intersphinx", "docs_names"])
+                         ["sphinx.ext.intersphinx", "libhal_docs_names"])
         self.assertEqual(len(settings["intersphinx_mapping"]), 2)
 
     def test_keeps_the_links_conf_py_already_has(self):
@@ -78,7 +79,8 @@ class ConfAdditionTest(unittest.TestCase):
 
         # Verify
         self.assertEqual(settings["extensions"],
-                         ["breathe", "sphinx.ext.intersphinx", "docs_names"])
+                         ["breathe", "sphinx.ext.intersphinx",
+                          "libhal_docs_names"])
         self.assertEqual(settings["intersphinx_mapping"], {
             "libhal": ("https://example.com/libhal/", None),
             "util": ("https://libhal.github.io/api/libhal-util/main/", None),
@@ -90,7 +92,7 @@ class ConfAdditionTest(unittest.TestCase):
 
         # Verify
         self.assertEqual(settings["extensions"],
-                         ["sphinx.ext.intersphinx", "docs_names"])
+                         ["sphinx.ext.intersphinx", "libhal_docs_names"])
         self.assertEqual(settings["intersphinx_mapping"], {})
 
     def test_leaves_no_helper_names_behind(self):
@@ -113,7 +115,7 @@ class AddedToConfTest(unittest.TestCase):
     def test_restores_conf_py_after_a_failure(self):
         # Exercise
         with self.assertRaises(RuntimeError):
-            with docs_links.added_to_conf(self.docs, LINKS):
+            with libhal_docs_links.added_to_conf(self.docs, LINKS):
                 self.assertIn("intersphinx", self.conf.read_text())
                 raise RuntimeError("the build failed")
 
@@ -122,7 +124,7 @@ class AddedToConfTest(unittest.TestCase):
 
     def test_docs_without_a_recipe_have_no_links(self):
         # Exercise + Verify
-        self.assertEqual(docs_links.find_links(None, self.docs), {})
+        self.assertEqual(libhal_docs_links.find_links(None, self.docs), {})
 
 
 if __name__ == "__main__":

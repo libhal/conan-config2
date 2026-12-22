@@ -84,9 +84,9 @@ libhal, link to those libraries' docs on the
   the docs directory. Only those with `main` docs on the API site are linked.
 - Each link goes to the library's `main` docs, which are always there, while
   each alpha's docs are removed when the next alpha is published.
-- The build adds Sphinx's intersphinx extension, the `docs_names` extension and
-  the links to `conf.py`, and puts `conf.py` back afterwards. Links that
-  `conf.py` already has are kept.
+- The build adds Sphinx's intersphinx extension, the `libhal_docs_names`
+  extension and the links to `conf.py`, and puts `conf.py` back afterwards.
+  Links that `conf.py` already has are kept.
 - If the recipe or the API site's list of libraries can't be read, the docs
   build without these links.
 
