@@ -1,2 +1,2 @@
 conan>=2.20,<3
-sphinx>=8,<9
+sphinx>=8

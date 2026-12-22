@@ -84,14 +84,20 @@ libhal, link to those libraries' docs on the
   the docs directory. Only those with `main` docs on the API site are linked.
 - Each link goes to the library's `main` docs, which are always there, while
   each alpha's docs are removed when the next alpha is published.
-- The build adds Sphinx's intersphinx extension and the links to `conf.py`,
-  and puts `conf.py` back afterwards. Links that `conf.py` already has are
-  kept.
+- The build adds Sphinx's intersphinx extension, the `docs_names` extension and
+  the links to `conf.py`, and puts `conf.py` back afterwards. Links that
+  `conf.py` already has are kept.
 - If the recipe or the API site's list of libraries can't be read, the docs
   build without these links.
-- A name written with template arguments, such as
-  `mem::scatter_span<hal::byte const>`, stays plain text: Sphinx doesn't
-  resolve those in another library's docs.
+
+C++ names in backticks link to their docs too, in the library itself and in
+the ones it requires:
+
+- A name is linked if it's qualified, such as `hal::i2c`, or a call, such as
+  `configure()`. A bare word, such as `can`, stays plain text.
+- It's looked up as C++ does: in the class it's written in, then that class's
+  bases, then the scopes around it. An unqualified call is only linked to
+  another library's function if the class inherits it.
 
 **Prerequisites:**
 

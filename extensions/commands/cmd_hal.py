@@ -218,6 +218,11 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
     env = {**os.environ, "LIBHAL_API_VERSION": VERSION_LABEL}
     if VERSION_LABEL == "local":
         env["LIBHAL_LOCAL_BUILD"] = "1"
+    # Lets Sphinx find the docs_names extension
+    python_path = [str(Path(docs_links.__file__).parent)]
+    if "PYTHONPATH" in env:
+        python_path.append(env["PYTHONPATH"])
+    env["PYTHONPATH"] = os.pathsep.join(python_path)
     try:
         sphinx_command = ["sphinx-build", "-b", "html"]
         if args.warnings_as_errors:

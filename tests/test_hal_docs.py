@@ -107,6 +107,7 @@ class DocsCommandTest(unittest.TestCase):
             "settings_user.yml",
             "extensions/commands/api_changes.py",
             "extensions/commands/docs_links.py",
+            "extensions/commands/docs_names.py",
             "extensions/commands/cmd_hal.py",
         ):
             with self.subTest(installed=name):
@@ -210,7 +211,7 @@ class DocsCommandTest(unittest.TestCase):
             '        self.requires("mp-units/2.6.0")\n'
         )
         (self.docs / "index.rst").write_text(
-            "Docs test\n=========\n\nUses :cpp:class:`hal::basic_lock`.\n"
+            "Docs test\n=========\n\nUses ``hal::basic_lock``.\n"
         )
         conf = (self.docs / "conf.py").read_text()
 
