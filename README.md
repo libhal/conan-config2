@@ -116,8 +116,8 @@ which will update this command and all of the profiles.
 Starts a new libhal application with `conan new`:
 
 ```bash
-mkdir blinky && cd blinky
-conan new libhal_app -d name=blinky
+conan new libhal_app -d name=blink_led -o blink_led
+cd blink_led
 conan build . -pr:a hal/tc/llvm-23 -pr hal/mcu/stm32f103c8
 ```
 
