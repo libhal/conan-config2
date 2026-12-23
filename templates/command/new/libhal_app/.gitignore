@@ -2,3 +2,5 @@ build/
 CMakeUserPresets.json
 compile_commands.json
 .cache/
+# Holds the path of clangd on your computer
+.vscode/settings.json
