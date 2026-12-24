@@ -51,7 +51,7 @@ class Application(ConanFile):
         library = self.platform_library()
         if library == "arm-mcu":
             self.requires(
-                "libhal-arm-mcu/[>=2.0.0-alpha.17 <3, include_prerelease]")
+                "libhal-arm-mcu/[>=2.0.0-alpha.18 <3, include_prerelease]")
             # Optional: faster than the toolchain's exception runtime. See
             # exception_allocation.cpp.
             self.requires("libexcept/[>=0.1.18 <0.2]")
