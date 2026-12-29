@@ -142,7 +142,7 @@ an MCU-specific configuration:
 
 - cortex-m0, cortex-m0plus, cortex-m1, cortex-m3, cortex-m4, cortex-m4f
 - cortex-m7, cortex-m7d, cortex-m7f
-- cortex-m23, cortex-m33, cortex-m33f, cortex-m35p, cortex-m35pf
+- cortex-m23, cortex-m33, cortex-m33f, cortex-m35pf
 - cortex-m55, cortex-m85
 
 These profiles set only the architecture and baremetal OS, allowing maximum

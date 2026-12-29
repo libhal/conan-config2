@@ -1,4 +1,0 @@
-[settings]
-arch=cortex-m35p
-build_type=Release
-os=baremetal
