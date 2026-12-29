@@ -127,7 +127,7 @@ listed in `resource_list.cppm`, and each board makes them in
 
 ### Custom Settings (`settings_user.yml`)
 
-- **Architecture settings**: Support for ARM Cortex-M processors (M0, M0+, M1, M3, M4, M4F, M7, M7F, M7D, M23, M33, M33F, M35PF, M55, M85)
+- **Architecture settings**: Support for ARM Cortex-M processors (M0, M0+, M1, M3, M4, M4F, M7, M7F, M7D, M23, M33, M33F, M35P, M35PF, M55, M85)
 - (DEPRECATED) ~~**libc settings**: Options for null, default, or custom C library implementations~~
 
 ### Profiles

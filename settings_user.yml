@@ -12,6 +12,7 @@ arch:
     "cortex-m23",
     "cortex-m33",
     "cortex-m33f",
+    "cortex-m35p",
     "cortex-m35pf",
     "cortex-m55",
     "cortex-m85",
