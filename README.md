@@ -111,6 +111,8 @@ GitHub:
   To see the links, build with another label, such as `--doc_version main`.
 - If the source code of an API can't be found, Sphinx prints a warning, which
   fails a build with `--warnings-as-errors`.
+- The theme's "Show Source" link, which opens the page's text file instead of
+  the code, is turned off.
 
 **Prerequisites:**
 

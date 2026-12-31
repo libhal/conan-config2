@@ -242,6 +242,9 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
             # Re-read sources so a previous permissive build cannot hide warnings.
             sphinx_command.extend(["-W", "--keep-going", "-E"])
         sphinx_command.extend(["-D", f"libhal_source_url={source_url}"])
+        # Hide the theme's "Show Source" link. It opens the page's text file, so
+        # it's easy to confuse with the [source] links to the code.
+        sphinx_command.extend(["-D", "html_show_sourcelink=0"])
         sphinx_command.extend([".", str(output_dir)])
         with (libhal_api_changes.added_to_docs(DOCS_DIR, changes_page),
               libhal_docs_links.added_to_conf(DOCS_DIR, links)):
