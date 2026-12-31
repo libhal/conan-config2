@@ -108,6 +108,7 @@ class DocsCommandTest(unittest.TestCase):
             "extensions/commands/libhal_api_changes.py",
             "extensions/commands/libhal_docs_links.py",
             "extensions/commands/libhal_docs_names.py",
+            "extensions/commands/libhal_docs_source.py",
             "extensions/commands/cmd_hal.py",
         ):
             with self.subTest(installed=name):
@@ -116,7 +117,10 @@ class DocsCommandTest(unittest.TestCase):
     def test_clean_strict_build_succeeds(self):
         result = self.run_docs("--warnings-as-errors")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertTrue((self.docs / "build/local/index.html").exists())
+        page = self.docs / "build/local/index.html"
+        self.assertTrue(page.exists())
+        # No "Show Source" link to the page's text file
+        self.assertNotIn("_sources/", page.read_text())
 
     def test_default_allows_sphinx_warnings(self):
         self.add_sphinx_warning()

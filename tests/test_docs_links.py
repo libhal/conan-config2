@@ -15,6 +15,7 @@
 """Check what the docs command adds to a library's conf.py."""
 
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -45,7 +46,7 @@ class ConfAdditionTest(unittest.TestCase):
         # Verify
         self.assertEqual(settings["extensions"],
                          ["breathe", "sphinx.ext.intersphinx",
-                          "libhal_docs_names"])
+                          "libhal_docs_names", "libhal_docs_source"])
         self.assertEqual(settings["intersphinx_mapping"], {
             "libhal": ("https://libhal.github.io/api/libhal/main/", None),
             "libhal-util": ("https://libhal.github.io/api/libhal-util/main/",
@@ -58,7 +59,8 @@ class ConfAdditionTest(unittest.TestCase):
 
         # Verify
         self.assertEqual(settings["extensions"],
-                         ["sphinx.ext.intersphinx", "libhal_docs_names"])
+                         ["sphinx.ext.intersphinx", "libhal_docs_names",
+                          "libhal_docs_source"])
         self.assertEqual(len(settings["intersphinx_mapping"]), 2)
 
     def test_keeps_the_links_conf_py_already_has(self):
@@ -80,7 +82,7 @@ class ConfAdditionTest(unittest.TestCase):
         # Verify
         self.assertEqual(settings["extensions"],
                          ["breathe", "sphinx.ext.intersphinx",
-                          "libhal_docs_names"])
+                          "libhal_docs_names", "libhal_docs_source"])
         self.assertEqual(settings["intersphinx_mapping"], {
             "libhal": ("https://example.com/libhal/", None),
             "util": ("https://libhal.github.io/api/libhal-util/main/", None),
@@ -92,7 +94,8 @@ class ConfAdditionTest(unittest.TestCase):
 
         # Verify
         self.assertEqual(settings["extensions"],
-                         ["sphinx.ext.intersphinx", "libhal_docs_names"])
+                         ["sphinx.ext.intersphinx", "libhal_docs_names",
+                          "libhal_docs_source"])
         self.assertEqual(settings["intersphinx_mapping"], {})
 
     def test_leaves_no_helper_names_behind(self):
@@ -125,6 +128,53 @@ class AddedToConfTest(unittest.TestCase):
     def test_docs_without_a_recipe_have_no_links(self):
         # Exercise + Verify
         self.assertEqual(libhal_docs_links.find_links(None, self.docs), {})
+
+
+class FindSourceUrlTest(unittest.TestCase):
+    def setUp(self):
+        self.workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(self.workspace.cleanup)
+        self.docs = Path(self.workspace.name)
+
+    def git(self, *arguments):
+        return subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@localhost",
+             "-c", "commit.gpgsign=false", *arguments],
+            cwd=self.docs, check=True, capture_output=True,
+            text=True).stdout.strip()
+
+    def test_every_form_of_a_github_address(self):
+        # Setup
+        self.git("init", "--quiet")
+        self.git("commit", "--quiet", "--allow-empty", "-m", "First")
+        commit = self.git("rev-parse", "HEAD")
+        self.git("remote", "add", "origin", "https://github.com/libhal/libhal")
+
+        for address in ("https://github.com/libhal/libhal",
+                        "https://github.com/libhal/libhal.git",
+                        "git@github.com:libhal/libhal.git",
+                        "ssh://git@github.com/libhal/libhal.git"):
+            with self.subTest(address=address):
+                # Exercise
+                self.git("remote", "set-url", "origin", address)
+                url = libhal_docs_links.find_source_url(self.docs)
+
+                # Verify
+                self.assertEqual(
+                    url, f"https://github.com/libhal/libhal/blob/{commit}")
+
+    def test_other_hosts_have_no_address(self):
+        # Setup
+        self.git("init", "--quiet")
+        self.git("commit", "--quiet", "--allow-empty", "-m", "First")
+        self.git("remote", "add", "origin", "https://example.com/a/b.git")
+
+        # Exercise + Verify
+        self.assertEqual(libhal_docs_links.find_source_url(self.docs), "")
+
+    def test_docs_outside_of_a_repository_have_no_address(self):
+        # Exercise + Verify
+        self.assertEqual(libhal_docs_links.find_source_url(self.docs), "")
 
 
 if __name__ == "__main__":

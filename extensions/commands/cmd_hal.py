@@ -215,12 +215,23 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
     if links:
         logger.info(f"🔗 Linking the docs of {', '.join(links)}")
 
-    # Step 4: Run sphinx-build from docs/
+    # Step 4: Link each API to its source code. A local build may contain changes
+    # that aren't on GitHub, so its links would lead to the wrong lines.
+    source_url = ""
+    if VERSION_LABEL != "local":
+        source_url = libhal_docs_links.find_source_url(DOCS_DIR)
+        if source_url:
+            logger.info(f"🔗 Linking the source code at {source_url}")
+        else:
+            logger.warning("⚠️ Not linking the source code: the docs aren't in "
+                           "a clone of a GitHub repository")
+
+    # Step 5: Run sphinx-build from docs/
     logger.info("📚 Running sphinx-build...")
     env = {**os.environ, "LIBHAL_API_VERSION": VERSION_LABEL}
     if VERSION_LABEL == "local":
         env["LIBHAL_LOCAL_BUILD"] = "1"
-    # Lets Sphinx find the libhal_docs_names extension
+    # Lets Sphinx find the libhal_docs_names and libhal_docs_source extensions
     python_path = [str(Path(libhal_docs_links.__file__).parent)]
     if "PYTHONPATH" in env:
         python_path.append(env["PYTHONPATH"])
@@ -230,6 +241,10 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
         if args.warnings_as_errors:
             # Re-read sources so a previous permissive build cannot hide warnings.
             sphinx_command.extend(["-W", "--keep-going", "-E"])
+        sphinx_command.extend(["-D", f"libhal_source_url={source_url}"])
+        # Hide the theme's "Show Source" link. It opens the page's text file, so
+        # it's easy to confuse with the [source] links to the code.
+        sphinx_command.extend(["-D", "html_show_sourcelink=0"])
         sphinx_command.extend([".", str(output_dir)])
         with (libhal_api_changes.added_to_docs(DOCS_DIR, changes_page),
               libhal_docs_links.added_to_conf(DOCS_DIR, links)):
@@ -256,7 +271,7 @@ def hal_docs(conan_api: ConanAPI, parser, subparser, *args):
         logger.error("❌ Sphinx build timed out")
         raise ConanException("API documentation generation failed")
 
-    # Step 5: Optionally open in browser
+    # Step 6: Optionally open in browser
     if args.open:
         import webbrowser
         index_file = output_dir / "index.html"
