@@ -32,5 +32,5 @@ class test_package(ConanFile):
 
     def test(self):
         if can_run(self):
-            self.run(str(Path(self.cpp.build.bindir) / "test_package"),
-                     env="conanrun")
+            program = Path(self.cpp.build.bindir) / "test_package"
+            self.run(str(program.absolute()), env="conanrun")
