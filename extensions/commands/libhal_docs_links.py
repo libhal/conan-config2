@@ -23,17 +23,25 @@ the docs of each alpha are removed when the next alpha is published.
 
 The libhal_docs_names extension finds the names that Sphinx leaves as plain
 text.
+
+Each API also links to its source code on GitHub, through the
+libhal_docs_source extension.
 """
 
 import contextlib
 import json
 import logging
+import re
+import subprocess
 import urllib.request
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 API_SITE = "https://libhal.github.io/api/"
+GITHUB_REMOTE = re.compile(
+    r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
+    r"([\w.-]+/[\w.-]+?)(?:\.git)?/?")
 
 
 def required_libraries(conan_api, recipe: Path) -> list:
@@ -87,10 +95,33 @@ def find_links(conan_api, docs_dir: Path) -> dict:
     return links
 
 
+def run_git(directory: Path, *arguments) -> str:
+    return subprocess.run(["git", *arguments], cwd=directory, check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+def find_source_url(docs_dir: Path) -> str:
+    """
+    The address on GitHub of the commit that's checked out.
+
+    Returns "" when the docs aren't in a clone of a GitHub repository.
+    """
+    try:
+        remote = GITHUB_REMOTE.fullmatch(
+            run_git(docs_dir, "remote", "get-url", "origin"))
+        commit = run_git(docs_dir, "rev-parse", "HEAD")
+    except (subprocess.SubprocessError, FileNotFoundError):
+        return ""
+    if remote is None:
+        return ""
+    return f"https://github.com/{remote.group(1)}/blob/{commit}"
+
+
 def conf_addition(links: dict) -> str:
     """
     Python to append to a docs conf.py, which turns on intersphinx and the
-    libhal_docs_names extension, and links to each library in links.
+    libhal_docs_names and libhal_docs_source extensions, and links to each
+    library in links.
 
     A link that conf.py already has, by name or by address, is left as it is.
     """
@@ -98,10 +129,11 @@ def conf_addition(links: dict) -> str:
 
 
 # Added by conan hal docs for this build only: C++ names link to their docs,
-# in this library and in the ones it requires.
+# in this library and in the ones it requires, and each API links to its code.
 def _link_names(settings):
     extensions = list(settings.get("extensions", []))
-    for extension in ("sphinx.ext.intersphinx", "libhal_docs_names"):
+    for extension in ("sphinx.ext.intersphinx", "libhal_docs_names",
+                      "libhal_docs_source"):
         if extension not in extensions:
             extensions.append(extension)
     mapping = dict(settings.get("intersphinx_mapping", {{}}))

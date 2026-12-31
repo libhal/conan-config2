@@ -108,6 +108,7 @@ class DocsCommandTest(unittest.TestCase):
             "extensions/commands/libhal_api_changes.py",
             "extensions/commands/libhal_docs_links.py",
             "extensions/commands/libhal_docs_names.py",
+            "extensions/commands/libhal_docs_source.py",
             "extensions/commands/cmd_hal.py",
         ):
             with self.subTest(installed=name):

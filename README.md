@@ -84,8 +84,9 @@ libhal, link to those libraries' docs on the
   the docs directory. Only those with `main` docs on the API site are linked.
 - Each link goes to the library's `main` docs, which are always there, while
   each alpha's docs are removed when the next alpha is published.
-- The build adds Sphinx's intersphinx extension, the `libhal_docs_names`
-  extension and the links to `conf.py`, and puts `conf.py` back afterwards.
+- The build adds Sphinx's intersphinx extension, the `libhal_docs_names` and
+  `libhal_docs_source` extensions and the links to `conf.py`, and puts `conf.py`
+  back afterwards.
   Links that `conf.py` already has are kept.
 - If the recipe or the API site's list of libraries can't be read, the docs
   build without these links.
@@ -98,6 +99,18 @@ the ones it requires:
 - It's looked up as C++ does: in the class it's written in, then that class's
   bases, then the scopes around it. An unqualified call is only linked to
   another library's function if the class inherits it.
+
+Each class, function, enum and so on has a `[source]` link to its declaration on
+GitHub:
+
+- It opens the exact commit that the docs were built from, so the line stays
+  right when the code changes later.
+- The repository comes from the `origin` remote. If it isn't on GitHub, the docs
+  build without these links.
+- The `local` version has no links, because your changes aren't on GitHub yet.
+  To see the links, build with another label, such as `--doc_version main`.
+- If the source code of an API can't be found, Sphinx prints a warning, which
+  fails a build with `--warnings-as-errors`.
 
 **Prerequisites:**
 
