@@ -125,6 +125,19 @@ The application starts at `main()` in `main.cpp`. The drivers it uses are
 listed in `resource_list.cppm`, and each board makes them in
 `platforms/<board>.cpp`. The template has one board so far: `stm32f103c8`.
 
+### 📦 `libhal_library` template
+
+Starts a new device library, whose drivers work on every platform:
+
+```bash
+conan new libhal_library -d name=garden -o garden
+cd garden
+conan build . -pr:a hal/tc/llvm-23 -pr hal/os/linux_x86_64 --build=missing
+```
+
+It contains an example driver with unit tests, and a test package. On a Mac, use
+`hal/os/mac_arm`.
+
 ### Custom Settings (`settings_user.yml`)
 
 - **Architecture settings**: Support for ARM Cortex-M processors (M0, M0+, M1, M3, M4, M4F, M7, M7F, M7D, M23, M33, M33F, M35P, M35PF, M55, M85)

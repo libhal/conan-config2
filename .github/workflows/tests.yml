@@ -50,3 +50,27 @@ jobs:
           sphinx-build --version
       - name: Run integration tests
         run: python -B -m unittest discover -s tests -v
+
+  library-template:
+    name: Library template
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Conan
+        run: pipx install "conan>=2.20,<3"
+      - name: Install this configuration
+        run: |
+          conan config install .
+          conan hal setup
+      - name: Create a library
+        # The hyphen checks that the template turns the name into a C++ name
+        run: conan new libhal_library -d name=my-drivers -o my-drivers
+      - name: Build it with unit tests and clang-tidy
+        run: >
+          conan build my-drivers -pr:a hal/tc/llvm-23
+          -pr hal/os/linux_x86_64 --build=missing
+      - name: Create its package for a microcontroller
+        run: >
+          conan create my-drivers -pr:a hal/tc/llvm-23
+          -pr hal/mcu/stm32f103c8 --build=missing
