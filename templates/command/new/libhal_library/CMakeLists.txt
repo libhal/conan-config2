@@ -10,9 +10,9 @@ libhal_project_init()
 libhal_add_library({{ name }}
     MODULES
         modules/{{ package_name }}.cppm
-        modules/soil_probe.cppm
+        modules/example_led.cppm
     SOURCES
-        src/soil_probe.cpp
+        src/example_led.cpp
 )
 
 target_link_libraries({{ name }}
@@ -26,7 +26,7 @@ libhal_install_library({{ name }} NAMESPACE {{ name }})
 
 libhal_add_tests({{ name }}
     TEST_NAMES
-        soil_probe
+        example_led
     LINK_LIBRARIES
         libhal::libhal
         libhal::util

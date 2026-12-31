@@ -4,7 +4,14 @@ import {{ package_name }};
 
 int main()
 {
-  hal::lambda_adc16 adc([]() { return hal::upercent16(0.5f); });
-  {{ package_name }}::soil_probe probe(adc, { .dry = 0.1f, .wet = 0.7f });
-  return probe.moisture().value() > 0 ? 0 : 1;
+  // Use each driver of the library once
+  bool level = true;
+  hal::lambda_output_pin pin(hal::output_pin_lambdas{
+    .configure = [](hal::pin_settings const&) {},
+    .level = [&level](bool p_high) { level = p_high; },
+    .read_level = [&level]() { return level; },
+  });
+  {{ package_name }}::example_led led(pin);
+  led.on(true);
+  return level ? 1 : 0;
 }

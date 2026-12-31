@@ -28,9 +28,21 @@ An application can then use it with `self.requires("{{ name }}/latest")` in its
 | `conanfile.py` | The recipe: how to build and package the library. |
 | `CMakeLists.txt` | The list of source files. |
 | `modules/{{ package_name }}.cppm` | The module that applications import. |
-| `modules/soil_probe.cppm` | The API of the example driver. |
-| `src/soil_probe.cpp` | The implementation of the example driver. |
-| `tests/soil_probe.test.cpp` | The unit tests of the example driver. |
+| `modules/example_led.cppm` | The API of the example driver. |
+| `src/example_led.cpp` | The implementation of the example driver. |
+| `tests/example_led.test.cpp` | The unit tests of the example driver. |
 | `test_package/` | A small program that checks the package. |
 
-`soil_probe` is an example. Replace it with your own driver.
+## Replace the example
+
+`example_led` only shows where everything goes. To replace it with your own
+driver:
+
+1. Delete `modules/example_led.cppm`, `src/example_led.cpp` and
+   `tests/example_led.test.cpp`, and create the same files for your driver.
+2. Export your driver in `modules/{{ package_name }}.cppm`.
+3. List its files in `CMakeLists.txt`.
+4. Use it in `test_package/main.cpp`.
+
+The libhal docs explain each step in [Creating a Device
+Library](https://libhal.github.io/5/contributor_guide/device_library/).
